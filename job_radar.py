@@ -125,18 +125,23 @@ def from_remoteok():
 
 
 def from_remotive():
-    """Remotive — публічний JSON з пошуком."""
+    """Remotive — публічний JSON з пошуком + категорія design."""
     jobs = []
-    for query in ("3d", "vfx", "animation", "cgi", "character"):
-        url = "https://remotive.com/api/remote-jobs?" + urllib.parse.urlencode(
-            {"search": query})
+    urls = [
+        "https://remotive.com/api/remote-jobs?category=design",
+    ]
+    for query in ("3d", "vfx", "animation", "cgi", "character",
+                  "sculpt", "texturing", "motion graphics"):
+        urls.append("https://remotive.com/api/remote-jobs?" +
+                    urllib.parse.urlencode({"search": query}))
+    for url in urls:
         raw = http_get(url)
         if not raw:
             continue
         try:
             data = json.loads(raw.decode("utf-8", "replace"))
         except Exception as e:
-            print(f"[warn] Remotive '{query}': поганий JSON: {e}")
+            print(f"[warn] Remotive: поганий JSON: {e}")
             continue
         for item in data.get("jobs", []):
             title = item.get("title") or ""
@@ -162,6 +167,7 @@ def from_weworkremotely():
     feeds = [
         "https://weworkremotely.com/categories/remote-design-jobs.rss",
         "https://weworkremotely.com/categories/remote-devops-sysadmin-jobs.rss",
+        "https://weworkremotely.com/remote-jobs.rss",
     ]
     for feed_url in feeds:
         raw = http_get(feed_url)
@@ -258,12 +264,88 @@ def from_jobicy():
     return jobs
 
 
+def from_himalayas():
+    """Himalayas — публічний JSON remote-вакансій."""
+    jobs = []
+    raw = http_get("https://himalayas.app/jobs/api?limit=100")
+    if not raw:
+        return jobs
+    try:
+        data = json.loads(raw.decode("utf-8", "replace"))
+    except Exception as e:
+        print(f"[warn] Himalayas: поганий JSON: {e}")
+        return jobs
+    items = data.get("jobs", []) if isinstance(data, dict) else (
+        data if isinstance(data, list) else [])
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        title = item.get("title") or ""
+        company = item.get("companyName") or item.get("company_name") or ""
+        cats = item.get("categories") or []
+        cats_s = " ".join(cats) if isinstance(cats, list) else str(cats)
+        url = item.get("applicationLink") or item.get("url") or item.get("guid") or ""
+        if not url:
+            continue
+        loc = item.get("locationRestrictions") or []
+        location = ", ".join(loc) if isinstance(loc, list) and loc else "Remote"
+        if matches(f"{title} {company} {cats_s}"):
+            jobs.append({
+                "id": url,
+                "title": title.strip(),
+                "company": company.strip(),
+                "location": location,
+                "url": url,
+                "source": "Himalayas",
+            })
+    return jobs
+
+
+def from_workingnomads():
+    """Working Nomads — публічний JSON remote-вакансій."""
+    jobs = []
+    raw = http_get("https://www.workingnomads.com/api/exposed_jobs/")
+    if not raw:
+        return jobs
+    try:
+        data = json.loads(raw.decode("utf-8", "replace"))
+    except Exception as e:
+        print(f"[warn] Working Nomads: поганий JSON: {e}")
+        return jobs
+    items = data if isinstance(data, list) else data.get("jobs", [])
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        title = item.get("title") or ""
+        company = item.get("company_name") or ""
+        category = item.get("category_name") or ""
+        tags = item.get("tags") or ""
+        if isinstance(tags, list):
+            tags = " ".join(tags)
+        location = item.get("location") or "Remote"
+        url = item.get("url") or ""
+        if not url:
+            continue
+        if matches(f"{title} {company} {category} {tags}"):
+            jobs.append({
+                "id": url,
+                "title": title.strip(),
+                "company": company.strip(),
+                "location": location.strip() or "Remote",
+                "url": url,
+                "source": "Working Nomads",
+            })
+    return jobs
+
+
 SOURCES = [
     from_remoteok,
     from_remotive,
     from_weworkremotely,
     from_arbeitnow,
     from_jobicy,
+    from_himalayas,
+    from_workingnomads,
 ]
 
 
