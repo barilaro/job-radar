@@ -38,8 +38,18 @@ STRONG_KEYWORDS = [
 
 # Шумні слова: цікаві, але можуть зловити веб-розробку.
 # Пропускаємо вакансію по них ТІЛЬКИ якщо в назві немає слів із WEBDEV_NOISE.
+# ("generalist" і "modeler" прибрані — ловили HR/data; справжні 3D-варіанти
+#  усе одно є в STRONG_KEYWORDS: "3d generalist", "3d model" тощо)
 SOFT_KEYWORDS = [
-    "3d", "animation", "render", "rendering", "generalist", "modeler",
+    "3d", "animation", "render", "rendering",
+]
+
+# Явні маркери не-англомовних оголошень (нідерландська/німецька/французька).
+# Якщо щось із цього є в тексті — вакансію відкидаємо (потрібні лише EN/ES).
+REJECT_WORDS = [
+    "vacature", "gezocht", "medewerker", "ervaring", "dienstverband",
+    "(m/v)", "(m/w/d)", "(m/w)", "mitarbeiter", "erfahrung",
+    "deutschland", "nederland", "stellenangebot", "onbepaalde",
 ]
 
 # Якщо в назві є щось із цього — "шумну" вакансію відкидаємо.
@@ -75,6 +85,9 @@ def http_get(url):
 def matches(text):
     """Чи підходить вакансія за ключовими словами."""
     t = (text or "").lower()
+    # спершу відкидаємо явно не-англомовні оголошення
+    if any(w in t for w in REJECT_WORDS):
+        return False
     for kw in STRONG_KEYWORDS:
         if kw in t:
             return True
